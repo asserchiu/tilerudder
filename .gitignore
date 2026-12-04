@@ -1,0 +1,6 @@
+.build/
+dist/
+.DS_Store
+
+# Original third-party download; not part of TileRudder.
+/SizeUp.zip
