@@ -94,6 +94,10 @@ It uses GitHub's built-in `GITHUB_TOKEN`; only the publishing job has `contents:
 
 An existing Release causes publishing to fail rather than overwrite its files. If an upload failed and left an incomplete draft, inspect and remove that draft in GitHub before rerunning the failed job; keep the original tag unchanged. Local CI requires Python 3 for release-control tests; the `gh` CLI is needed only for publishing and is supplied by the GitHub-hosted Linux runner.
 
+## Introduction-page screenshots
+
+Run `bash scripts/screenshots.sh` in a logged-in macOS GUI session to generate seven originals, three presentation composites, and one grid-selection/preview illustration in `.build/screenshots/output/`. AppKit handles capture and composition without third-party imaging tools. The separate helper does not launch the normal app or register its shortcuts. See [screenshot tooling](../Tools/Screenshots/README.md) for output names, fixture states, and suggested page layout.
+
 ## Tests and diagnostics
 
 ```bash

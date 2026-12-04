@@ -546,3 +546,23 @@ final class PreferencesController: NSObject, NSWindowDelegate, NSTabViewDelegate
         onChange?()
     }
 }
+
+#if SCREENSHOTS
+extension PreferencesController {
+    func screenshotWindow(page: Int) -> NSWindow {
+        populate(settings.center)
+        refreshPresets()
+        refreshShortcuts()
+        tabs.selectTabViewItem(at: page)
+        // Showcase a configured installation, independent of the capture helper's permissions.
+        accessStatus.stringValue = "● Accessibility access is enabled"
+        accessStatus.textColor = .systemGreen
+        launchAtLogin.state = .off
+        launchAtLogin.isEnabled = true
+        loginStatus.stringValue = "Off. Open TileRudder manually when you need it."
+        message.stringValue = ""
+        fitSelectedPage()
+        return window
+    }
+}
+#endif

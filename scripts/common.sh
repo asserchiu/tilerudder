@@ -46,3 +46,16 @@ export CLANG_MODULE_CACHE_PATH="$build_dir/clang-cache"
 mkdir -p "$CLANG_MODULE_CACHE_PATH"
 compiler_flags=(-swift-version "$swift_language_version" -sdk "$sdk_path"
     -module-cache-path "$CLANG_MODULE_CACHE_PATH" -warnings-as-errors -Xlinker -fatal_warnings)
+
+# Stamp only this checkout's revision; source exports may sit inside another repo.
+# Optional paths extend the app/build inputs for dedicated tools such as screenshots.
+build_source_revision() {
+    local revision=unknown
+    if [[ $(git -C "$project_dir" rev-parse --show-toplevel 2>/dev/null || true) == "$project_dir" ]]; then
+        revision=$(git -C "$project_dir" rev-parse --verify HEAD)
+        if [[ -n $(git -C "$project_dir" status --porcelain --untracked-files=normal -- Sources Resources scripts "$@") ]]; then
+            revision="$revision-dirty"
+        fi
+    fi
+    printf '%s\n' "$revision"
+}

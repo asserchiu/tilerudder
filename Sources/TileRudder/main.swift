@@ -154,6 +154,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func rebuildMenu() {
+        statusItem.menu = makeMenu()
+    }
+
+    private func makeMenu() -> NSMenu {
         let menu = NSMenu()
         menu.delegate = self
         for action in [Action.panel, .left, .right, .up, .down, .upperLeft, .upperRight, .lowerLeft, .lowerRight,
@@ -204,7 +208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         versionItem.toolTip = "Click to copy version, commit, architecture, and macOS version"
         versionItem.setAccessibilityLabel("\(buildInfo.menuTitle), copy version information")
         menu.addItem(versionItem)
-        statusItem.menu = menu
+        return menu
     }
 
     func menuWillOpen(_ menu: NSMenu) { menuTarget = try? manager.capture() }
@@ -283,7 +287,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func quit() { NSApp.terminate(nil) }
 }
 
+#if SCREENSHOTS
+extension AppDelegate {
+    func screenshotMenu() -> NSMenu {
+        let menu = makeMenu()
+        menu.delegate = nil
+        menu.autoenablesItems = false
+        // The briefly displayed capture menu must never execute app actions.
+        for item in menu.items { item.target = nil; item.action = nil }
+        return menu
+    }
+}
+runScreenshots()
+#else
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
 app.run()
+
+#endif

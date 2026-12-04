@@ -1,4 +1,7 @@
 import AppKit
+#if SCREENSHOTS
+import ApplicationServices
+#endif
 
 // Labels and diagrams inside a tile must let the parent button handle the click.
 final class TileContent: NSStackView {
@@ -282,3 +285,20 @@ final class ConfigurationPanel: NSObject, NSWindowDelegate, NSMenuDelegate {
 
     @objc private func openSettings() { hide(); onSettings?() }
 }
+
+#if SCREENSHOTS
+extension ConfigurationPanel {
+    // A placeholder enables the real controls without capturing or moving another app.
+    func screenshotWindow(mode: Int, selection: GridSelection? = nil) -> NSWindow {
+        self.mode = mode
+        targetWindow = WindowTarget(element: AXUIElementCreateApplication(getpid()), pid: getpid())
+        rebuild()
+        gridPicker?.onPreview = nil
+        gridPicker?.screenshotSelection(selection)
+        selectionHint?.stringValue = selection?.summary ?? "Esc to cancel"
+        return panel
+    }
+
+    var screenshotPreviewView: NSView { preview.contentView! }
+}
+#endif

@@ -161,3 +161,9 @@ final class GridPicker: NSView {
         onPreview?(selection)
     }
 }
+
+#if SCREENSHOTS
+extension GridPicker {
+    func screenshotSelection(_ selection: GridSelection?) { preview(selection) }
+}
+#endif

@@ -2,16 +2,9 @@
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
 
-# Stamp the built bundle, never the source plist. An exported source tree may
-# sit inside another repository, whose commit must not be mistaken for ours.
-source_revision=unknown
-if [[ $(git -C "$project_dir" rev-parse --show-toplevel 2>/dev/null || true) == "$project_dir" ]]; then
-    source_revision=$(git -C "$project_dir" rev-parse --verify HEAD)
-    # Only app/build inputs affect this label; local handoffs and docs do not.
-    if [[ -n $(git -C "$project_dir" status --porcelain --untracked-files=normal -- Sources Resources scripts) ]]; then
-        source_revision="$source_revision-dirty"
-    fi
-fi
+# App builds use only the default source paths, not script arguments.
+# shellcheck disable=SC2119
+source_revision=$(build_source_revision)
 
 stage_dir=$(mktemp -d "$build_dir/app.XXXXXX")
 trap 'rm -rf "$stage_dir"' EXIT
