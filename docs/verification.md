@@ -2,9 +2,9 @@
 
 Use a blank window and physical keyboard input. Do not automate global shortcuts or log out of a session containing unsaved work.
 
-## Intel macOS Sequoia acceptance
+## Intel macOS Sonoma and Sequoia acceptance
 
-Build with `TARGET_ARCH=x86_64`, transfer `TileRudder-x86_64.zip` and its checksum to an Intel Mac running macOS 15, and verify:
+Build with `TARGET_ARCH=x86_64`, transfer `TileRudder-x86_64.zip` and its checksum to an Intel Mac running macOS 14 or 15, and verify:
 
 ```bash
 shasum -a 256 -c TileRudder-x86_64.zip.sha256
@@ -14,7 +14,7 @@ Extract the app to a stable location. For an independently repeated build verifi
 
 Record macOS version, CPU, build version, and the ZIP checksum alongside the result. The default ad-hoc build is not notarized; public distribution signing is a separate step.
 
-- [ ] App opens on Intel Sequoia, with the TileRudder menu bar icon and Settings window.
+- [ ] App opens on the target Intel macOS version, with the TileRudder menu bar icon and Settings window.
 - [ ] Grant Accessibility permission; Check Access reflects its actual state.
 - [ ] Each half, corner, maximize, and Center action works with one physical shortcut.
 - [ ] Center uses the selected point/percentage size and stays within the usable display area.
@@ -30,4 +30,6 @@ Record macOS version, CPU, build version, and the ZIP checksum alongside the res
 
 ## Current validation boundary
 
-Automated tests and package verification can run on Apple Silicon. Executing an x86_64 test binary there uses Rosetta and exercises Intel code, but does not verify Intel hardware, macOS 15 UI behavior, Accessibility consent, or login startup. Mark Intel Sequoia GUI acceptance complete only after running the checklist on that OS and hardware.
+Automated tests and package verification can run on Apple Silicon. Executing an x86_64 test binary there uses Rosetta and exercises Intel code, but does not verify Intel hardware, macOS 14/15 UI behavior, Accessibility consent, or login startup. Mark each Intel macOS version’s GUI acceptance complete only after running the checklist on that OS and hardware.
+
+On 2026-12-04, the user reported that the previous macOS 15-targeted build was working reasonably well on Intel Sequoia, with further observation planned. This is preliminary feedback, not a completed checklist. The new macOS 14-targeted build still needs GUI verification on Intel Sonoma.

@@ -10,7 +10,7 @@
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSMinimumSystemVersionByArchitecture</key><dict>
-    <key>x86_64</key><string>15.0</string>
+    <key>x86_64</key><string>14.0</string>
 </dict>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>

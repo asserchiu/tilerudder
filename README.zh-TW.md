@@ -2,9 +2,9 @@
 
 [English](README.md)
 
-供個人使用的原生 macOS 選單列視窗管理工具。使用 Swift、AppKit 與公開 Accessibility API，沒有外部套件依賴。Apple Silicon （ `arm64` ）支援 macOS 13 以上；Intel （ `x86_64` ）以 macOS 15 Sequoia 為最低版本。每次產生單一架構 App，暫不支援 Mojave。
+供個人使用的原生 macOS 選單列視窗管理工具。使用 Swift、AppKit 與公開 Accessibility API，沒有外部套件依賴。Apple Silicon （ `arm64` ）支援 macOS 13 以上；Intel （ `x86_64` ）以 macOS 14 Sonoma 為最低版本。每次產生單一架構 App，暫不支援 Mojave。
 
-Intel 編譯、封裝與 Rosetta 邏輯測試已在 Apple Silicon 開發機驗證；Intel Sequoia 的 GUI 實機驗收仍待完成，請依 [手動驗證清單](docs/verification.md) 操作。
+Intel 編譯、封裝與 Rosetta 邏輯測試已在 Apple Silicon 開發機驗證；先前以 macOS 15 為目標的版本已有使用者回報在 Intel Sequoia 初步使用正常，仍持續觀察，並非完整驗收。新的 macOS 14 目標版本仍待 Intel Sonoma GUI 實機驗證，請依 [手動驗證清單](docs/verification.md) 操作。
 
 ## 建置與啟動
 
@@ -14,7 +14,7 @@ Intel 編譯、封裝與 Rosetta 邏輯測試已在 Apple Silicon 開發機驗�
 bash scripts/build-app.sh
 open 'dist/TileRudder.app'
 
-# 另外產生 Intel Sequoia 版本
+# 另外產生 Intel Sonoma 以上版本
 TARGET_ARCH=x86_64 DIST_DIR=dist/intel bash scripts/build-app.sh
 ```
 
@@ -54,7 +54,7 @@ TARGET_ARCH=x86_64 TEST_ARCH=x86_64 bash scripts/ci.sh
 | `SIGN_IDENTITY` | `-` ，使用 ad-hoc 簽章；可指定本機鑰匙圈已有的憑證。 |
 | `DEVELOPER_DIR` | 沿用系統選擇；CI 可指定固定版本的 Xcode。 |
 
-路徑含空白亦可使用；相對路徑以 repository 根目錄為準。腳本可從其他工作目錄呼叫。測試預設使用主機架構，可透過 `TEST_ARCH` 指定；測試視窗固定使用主機架構。測試使用 `-Onone` 保留所有斷言；`TARGET_ARCH` 僅控制正式 App 的目標架構。Apple Silicon 執行 Intel 測試需要已安裝 Rosetta，腳本不會自動安裝，無法執行時會回報失敗。Swift 編譯與 linker 警告皆視為失敗。Intel 使用 macOS 15 部署目標後，不再要求本機缺少的舊版 Swift 相容性函式庫；沒有忽略 linker 警告或移除相容性函式庫。這不代表支援 Intel macOS 13 或 14。
+路徑含空白亦可使用；相對路徑以 repository 根目錄為準。腳本可從其他工作目錄呼叫。測試預設使用主機架構，可透過 `TEST_ARCH` 指定；測試視窗固定使用主機架構。測試使用 `-Onone` 保留所有斷言；`TARGET_ARCH` 僅控制正式 App 的目標架構。Apple Silicon 執行 Intel 測試需要已安裝 Rosetta，腳本不會自動安裝，無法執行時會回報失敗。Swift 編譯與 linker 警告皆視為失敗。Intel 使用 macOS 14 部署目標後，不再要求本機缺少的舊版 Swift 相容性函式庫；沒有忽略 linker 警告或移除相容性函式庫。這不代表支援 Intel macOS 13。
 
 ```bash
 CONFIGURATION=Debug bash scripts/build-app.sh
@@ -63,7 +63,7 @@ TARGET_ARCH=x86_64 TEST_ARCH=x86_64 bash scripts/ci.sh
 
 固定的是建置流程與參數，沒有綁死某一版已安裝的工具鏈。接入 CI 時應固定 runner／Xcode 版本；實際 Swift 與 SDK 版本會記錄於 `toolchain.txt` 。目前封裝用於建置驗證，不包含 Developer ID 發布、公證或上傳流程，也尚未設定遠端 CI 服務。
 
-`Resources/Info.plist` 的 `LSMinimumSystemVersion` 定義預設最低版本，`LSMinimumSystemVersionByArchitecture` 將 Intel 設為 15.0；腳本會同步套用至編譯目標與產物 plist，並驗證 Mach-O 記錄一致。建置失敗不會取代上一份 App。
+`Resources/Info.plist` 的 `LSMinimumSystemVersion` 定義預設最低版本，`LSMinimumSystemVersionByArchitecture` 將 Intel 設為 14.0；腳本會同步套用至編譯目標與產物 plist，並驗證 Mach-O 記錄一致。建置失敗不會取代上一份 App。
 
 ## 程式碼配置
 

@@ -11,11 +11,11 @@ Arrange windows with keyboard shortcuts or a visual layout panel. TileRudder sup
 | Download/build architecture | Minimum macOS |
 | --- | --- |
 | Apple Silicon (`arm64`) | macOS 13 Ventura |
-| Intel (`x86_64`) | macOS 15 Sequoia |
+| Intel (`x86_64`) | macOS 14 Sonoma |
 
 Each build contains one architecture. Intel builds run natively on Intel Macs; Rosetta is not required there. Mojave is not supported.
 
-Intel compilation, packaging, and logic tests under Rosetta have been checked on an Apple Silicon development machine. **Intel Sequoia GUI testing is still required**; see the [manual verification checklist](docs/verification.md). A successful cross-build is not a substitute for testing on the target OS.
+Intel compilation, packaging, and logic tests under Rosetta have been checked on an Apple Silicon development machine. The previous macOS 15-targeted build has a preliminary positive user report on Intel Sequoia; observation is ongoing, not a completed acceptance test. **GUI testing of the macOS 14-targeted build on Intel Sonoma is still required**; see the [manual verification checklist](docs/verification.md). A successful cross-build is not a substitute for testing on the target OS.
 
 ## Build and run
 
@@ -26,7 +26,7 @@ Use a Mac with Xcode or Command Line Tools installed. Scripts invoke `swiftc` di
 bash scripts/build-app.sh
 open 'dist/TileRudder.app'
 
-# Build a separate Intel Sequoia bundle from either architecture.
+# Build a separate Intel Sonoma-or-later bundle from either architecture.
 TARGET_ARCH=x86_64 DIST_DIR=dist/intel bash scripts/build-app.sh
 ```
 
@@ -67,9 +67,9 @@ Upload this directory as the CI artifact. CI does not launch the app, register l
 
 Paths with spaces are supported. Relative paths resolve from the repository root, and scripts can be invoked from another working directory. Cross-building does not automatically run target-architecture tests: use `TEST_ARCH` explicitly. Running Intel tests on Apple Silicon requires an already installed Rosetta; scripts never install it and fail if the executable cannot run. The fixture always uses the host architecture.
 
-`Resources/Info.plist` is the single source for the app identity, version, and OS support policy. `LSMinimumSystemVersion` sets the default minimum; `LSMinimumSystemVersionByArchitecture` sets Intel to 15.0. Build scripts use that policy for both the compiler target and generated bundle metadata. `scripts/common.sh` owns the shared compiler flags and toolchain lookup.
+`Resources/Info.plist` is the single source for the app identity, version, and OS support policy. `LSMinimumSystemVersion` sets the default minimum; `LSMinimumSystemVersionByArchitecture` sets Intel to 14.0. Build scripts use that policy for both the compiler target and generated bundle metadata. `scripts/common.sh` owns the shared compiler flags and toolchain lookup.
 
-The Intel Sequoia deployment target avoids requesting older Swift compatibility libraries missing from this machine's Intel toolchain. No compatibility libraries are stripped and no linker warnings are ignored. This does not add support for Intel macOS 13 or 14.
+The Intel Sonoma deployment target avoids requesting older Swift compatibility libraries missing from this machine's Intel toolchain. No compatibility libraries are stripped and no linker warnings are ignored. This does not add support for Intel macOS 13.
 
 Pin the runner/Xcode version in the eventual CI configuration. The scripts fix the build procedure and language mode, but do not download or pin a compiler themselves; actual Swift and SDK versions are recorded in `toolchain.txt`.
 
@@ -126,7 +126,7 @@ bash scripts/build-fixture.sh
 
 The 14 logic checks cover geometry, display selection and transfer, presets, shortcut defaults and key labels, and shortcut pause state. They need neither GUI automation nor Accessibility permission. The fixture build prints its launch command; the blank test window logs only its own geometry and display bounds to a local JSON file.
 
-Use the [manual checklist](docs/verification.md) for GUI behavior, permissions, login startup, and Intel Sequoia acceptance. It uses physical keyboard input rather than scripted global keystrokes.
+Use the [manual checklist](docs/verification.md) for GUI behavior, permissions, login startup, and Intel Sonoma/Sequoia acceptance. It uses physical keyboard input rather than scripted global keystrokes.
 
 ```bash
 open 'dist/TileRudder.app' --args --diagnostics
