@@ -32,6 +32,7 @@ Extract the app to a permanent location, then follow the README's first-run perm
 
 ## Checklist
 
+- [ ] The version item at the bottom of the menu copies version/build, full commit, architecture, and macOS version; a confirmation appears without requesting new permissions.
 - [ ] App opens with the TileRudder menu bar icon and Settings window.
 - [ ] Grant Accessibility permission; Check Access reflects its actual state.
 - [ ] Each half, corner, maximize, and Center action works with one physical shortcut.

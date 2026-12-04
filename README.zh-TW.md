@@ -58,6 +58,8 @@ Center 預設為 **1280 × 800 邏輯點數**，不是 Retina 實體像素。在
 
 使用 ↑ / ↓ 調整常用尺寸順序，或按 **Auto Sort**，先排 Points ，再排 Percent of Display ，各群按寬度、再高度遞增排序。配置面板沿用儲存的順序。
 
+點選選單底部的版本資訊，可複製版本、build 、完整 commit 、CPU 架構與 macOS 版本，方便回報問題。 `dirty` 表示建置時程式或建置腳本有未提交變更； `unknown` 表示無法取得來源版本。複製不需要新增權限。
+
 ## 登入啟動與暫停快捷鍵
 
 啟用 **Settings → System → Launch at Login**，即可在登入時啟動 TileRudder 。若 macOS 要求核准，請依連結開啟 Login Items Settings 。關閉此選項不會結束正在執行的 App 。

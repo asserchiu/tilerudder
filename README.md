@@ -59,6 +59,8 @@ Center defaults to **1280 × 800 logical points**, not physical Retina pixels. I
 
 Reorder saved sizes with ↑ / ↓, or use **Auto Sort** to group Points before Percent of Display, then sort by width and height in ascending order. The panel uses the saved order.
 
+Click the version at the bottom of the menu to copy the version, build, full commit, CPU architecture, and macOS version for a bug report. A `dirty` suffix identifies a build with uncommitted app/build inputs; `unknown` means the source revision was unavailable. Copying needs no additional permission.
+
 ## Login startup and shortcut suspension
 
 Enable **Settings → System → Launch at Login** to start TileRudder when you log in. If macOS requires approval, follow the link to Login Items Settings. Disabling this option does not quit the running app.

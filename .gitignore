@@ -4,3 +4,6 @@ dist/
 
 # Original third-party download; not part of TileRudder.
 /SizeUp.zip
+
+# Local Markdown notes; keep them out of commits and working-tree status.
+*.local.md

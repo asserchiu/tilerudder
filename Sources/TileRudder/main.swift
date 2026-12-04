@@ -1,6 +1,7 @@
 import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let buildInfo = BuildInfo()
     private let settings = Settings()
     private let manager = WindowManager()
     private let hotKeys = HotKeys()
@@ -197,6 +198,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.target = self
             menu.addItem(item)
         }
+        menu.addItem(.separator())
+        let versionItem = NSMenuItem(title: buildInfo.menuTitle, action: #selector(copyVersion), keyEquivalent: "")
+        versionItem.target = self
+        versionItem.toolTip = "Click to copy version, commit, architecture, and macOS version"
+        versionItem.setAccessibilityLabel("\(buildInfo.menuTitle), copy version information")
+        menu.addItem(versionItem)
         statusItem.menu = menu
     }
 
@@ -263,6 +270,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alert.informativeText = failures.joined(separator: "\n") + "\n\nDisable matching shortcuts in other window tools, then re-register."
         alert.runModal()
     }
+    @objc private func copyVersion() {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        if pasteboard.setString(buildInfo.copyText, forType: .string) {
+            showHUD("Version information copied.")
+        } else {
+            showHUD("Could not copy version information.")
+        }
+    }
+
     @objc private func quit() { NSApp.terminate(nil) }
 }
 

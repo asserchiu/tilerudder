@@ -54,6 +54,8 @@ Paths with spaces are supported. Relative paths resolve from the repository root
 
 `Resources/Info.plist` is the single source for the app identity, version, and OS support policy. `LSMinimumSystemVersion` sets the default minimum; `LSMinimumSystemVersionByArchitecture` sets Intel to 14.0. Build scripts use that policy for both the compiler target and generated bundle metadata. `scripts/common.sh` owns the shared compiler flags and toolchain lookup.
 
+Builds stamp `TileRudderSourceRevision` into the output plist before signing. It contains the full Git commit, with `-dirty` when tracked or untracked files under `Sources/`, `Resources/`, or `scripts/` differ from HEAD. Ignored outputs, documentation, and local handoff files do not affect it. Source exports without their own Git checkout use `unknown`. The app reads this metadata from its own bundle; it does not invoke Git at runtime.
+
 Pin the runner/Xcode version in the eventual CI configuration. The scripts fix the build procedure and language mode, but do not download or pin a compiler themselves; actual Swift and SDK versions are recorded in `toolchain.txt`.
 
 ## Tests and diagnostics

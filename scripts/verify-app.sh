@@ -10,6 +10,10 @@ read_plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist"; }
 normalized_version() { awk -F. '{printf "%d.%d.%d", $1, $2, $3}' <<< "$1"; }
 [[ $(read_plist CFBundleIdentifier) == "$app_identifier" ]] || fail 'Bundle identifier mismatch.'
 [[ $(read_plist CFBundleExecutable) == "$app_executable" ]] || fail 'Bundle executable mismatch.'
+for version_key in CFBundleShortVersionString CFBundleVersion; do
+    [[ $(read_plist "$version_key") == "$(/usr/libexec/PlistBuddy -c "Print :$version_key" "$app_plist")" ]] || fail 'Bundle version mismatch.'
+done
+[[ $(read_plist TileRudderSourceRevision) =~ ^([0-9a-f]{40}(-dirty)?|unknown)$ ]] || fail 'Invalid source revision.'
 [[ $(xcrun lipo -archs "$executable") == "$target_arch" ]] || fail 'Executable architecture mismatch.'
 # Verify both the loader's minimum version and Launch Services metadata.
 # A plist-only change cannot make a binary compatible with an older OS.
