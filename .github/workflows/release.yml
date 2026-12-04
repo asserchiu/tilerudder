@@ -1,0 +1,102 @@
+name: CI and Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and test (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x86_64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      TARGET_ARCH: ${{ matrix.arch }}
+      TEST_ARCH: ${{ matrix.arch }}
+      CONFIGURATION: Release
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate release version
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: bash scripts/release-version.sh check "$RELEASE_TAG"
+      - name: Run standard CI
+        run: |
+          test "$(uname -m)" = "$TARGET_ARCH"
+          bash scripts/ci.sh
+      - name: Verify clean source revision and checksum
+        run: |
+          test -z "$(git status --porcelain)"
+          artifacts=".build/ci/$TARGET_ARCH/artifacts"
+          revision=$(/usr/libexec/PlistBuddy -c 'Print :TileRudderSourceRevision' "$artifacts/TileRudder.app/Contents/Info.plist")
+          test "$revision" = "$(git rev-parse HEAD)"
+          cd "$artifacts"
+          shasum -a 256 -c "TileRudder-$TARGET_ARCH.zip.sha256"
+      - name: Upload packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-${{ matrix.arch }}
+          path: |
+            .build/ci/${{ matrix.arch }}/artifacts/TileRudder-${{ matrix.arch }}.zip
+            .build/ci/${{ matrix.arch }}/artifacts/TileRudder-${{ matrix.arch }}.zip.sha256
+          include-hidden-files: true
+          if-no-files-found: error
+          compression-level: 0
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diagnostics-${{ matrix.arch }}
+          path: |
+            .build/ci/${{ matrix.arch }}/artifacts/toolchain.txt
+            .build/ci/${{ matrix.arch }}/artifacts/tests.log
+            .build/ci/${{ matrix.arch }}/artifacts/build.log
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  release:
+    name: Publish release
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          path: .build/release-downloads
+      - name: Publish both architectures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: bash scripts/publish-release.sh "$RELEASE_TAG" .build/release-downloads

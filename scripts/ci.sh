@@ -16,7 +16,10 @@ for script in "$project_dir"/scripts/*.sh; do bash -n "$script"; done
     printf 'SDK version: %s\n' "$(xcrun --sdk macosx --show-sdk-version)"
     printf 'Developer directory: %s\n' "${DEVELOPER_DIR:-$(xcode-select -p)}"
 } | tee "$dist_dir/toolchain.txt"
-bash "$project_dir/scripts/test.sh" 2>&1 | tee "$dist_dir/tests.log"
+{
+    python3 "$project_dir/Tests/release.py"
+    bash "$project_dir/scripts/test.sh"
+} 2>&1 | tee "$dist_dir/tests.log"
 bash "$project_dir/scripts/build-app.sh" 2>&1 | tee "$dist_dir/build.log"
 archive="$dist_dir/$app_name-$target_arch.zip"
 # ditto preserves macOS bundle metadata; CI does not install or launch the app.

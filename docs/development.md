@@ -38,7 +38,7 @@ Outputs are isolated by architecture in `.build/ci/<architecture>/artifacts/`:
 - `TileRudder-arm64.zip` or `TileRudder-x86_64.zip`, plus `.sha256`
 - `toolchain.txt`, `tests.log`, and `build.log`
 
-Upload this directory as the CI artifact. CI does not launch the app, register login items, or change user preferences. No hosted CI provider is configured yet.
+Upload this directory as the CI artifact. CI does not launch the app, register login items, or change user preferences. GitHub Actions runs the same script on pushes to `main`, pull requests targeting `main`, version-tag pushes, and manual workflow runs.
 
 | Variable | Default and purpose |
 | --- | --- |
@@ -56,7 +56,43 @@ Paths with spaces are supported. Relative paths resolve from the repository root
 
 Builds stamp `TileRudderSourceRevision` into the output plist before signing. It contains the full Git commit, with `-dirty` when tracked or untracked files under `Sources/`, `Resources/`, or `scripts/` differ from HEAD. Ignored outputs, documentation, and local handoff files do not affect it. Source exports without their own Git checkout use `unknown`. The app reads this metadata from its own bundle; it does not invoke Git at runtime.
 
-Pin the runner/Xcode version in the eventual CI configuration. The scripts fix the build procedure and language mode, but do not download or pin a compiler themselves; actual Swift and SDK versions are recorded in `toolchain.txt`.
+The workflow uses `macos-15` for native arm64 tests and `macos-15-intel` for native x86_64 tests, with Actions pinned to full commit hashes. Runner images can update their default Xcode; actual Swift and SDK versions are recorded in `toolchain.txt`. These CI runs do not replace GUI acceptance on the minimum supported macOS versions.
+
+## Versions and GitHub Releases
+
+`Resources/Info.plist` remains the version source of truth. The first release is **v0.1.0**, build **1**; adding the release workflow alone does not bump the app version. Version tags must be exactly `vX.Y.Z` and match `CFBundleShortVersionString`. Prerelease tags such as `v0.2.0-rc.1` are not supported by this workflow yet.
+
+Choose the next version explicitly:
+
+| Change | Command | Example from 0.1.0 |
+| --- | --- | --- |
+| Bug fix or maintenance release | `bash scripts/release-version.sh bump patch` | 0.1.1 |
+| New user-facing functionality | `bash scripts/release-version.sh bump minor` | 0.2.0 |
+| Stable 1.0 milestone; subsequent incompatible changes | `bash scripts/release-version.sh bump major` | 1.0.0 |
+
+Each bump also increments `CFBundleVersion` by one. During 0.x development, use a minor bump for incompatible changes; reserve 1.0 for the stable milestone. Routine commits and CI reruns do not change either number. Once a version is published, use a new version for replacement binaries instead of moving its tag or overwriting its assets.
+
+For the first release, after committing the workflow and passing CI/manual acceptance:
+
+```bash
+bash scripts/release-version.sh check v0.1.0
+git push origin main
+git tag --annotate v0.1.0 --message 'TileRudder v0.1.0'
+git push origin v0.1.0
+```
+
+For later releases, run the appropriate bump command, review and commit `Resources/Info.plist` with a `Changelog: other` trailer, then use its new version in the tag commands. The bump helper edits only the plist; it never commits, tags, or pushes. Resolve any non-fast-forward branch push before pushing the tag; never force-push as part of the release workflow.
+
+The [CI and Release workflow](../.github/workflows/release.yml) validates the tag before building, runs both architecture jobs, and checks that the embedded revision is the clean checked-out commit. Each job uploads its ZIP/checksum and separate diagnostic logs. Only a successful **tag push** run can publish a GitHub Release; pull requests, branch pushes, and manual runs produce CI artifacts only.
+
+The publishing job downloads those exact packages, rechecks both SHA-256 checksums, and creates a Release with generated notes and four assets:
+
+- `TileRudder-arm64.zip` and `TileRudder-arm64.zip.sha256`
+- `TileRudder-x86_64.zip` and `TileRudder-x86_64.zip.sha256`
+
+It uses GitHub's built-in `GITHUB_TOKEN`; only the publishing job has `contents: write`. No personal access token is required. The workflow does not install a Developer ID certificate or notarize the app: published ZIPs are ad-hoc-signed test builds, and release notes state this explicitly. Signing/notarization can be added separately when credentials are available.
+
+An existing Release causes publishing to fail rather than overwrite its files. If an upload failed and left an incomplete draft, inspect and remove that draft in GitHub before rerunning the failed job; keep the original tag unchanged. Local CI requires Python 3 for release-control tests; the `gh` CLI is needed only for publishing and is supplied by the GitHub-hosted Linux runner.
 
 ## Tests and diagnostics
 
@@ -65,6 +101,8 @@ bash scripts/test.sh
 TEST_ARCH=x86_64 bash scripts/test.sh
 bash scripts/build-fixture.sh
 ```
+
+CI also runs seven release-control tests in temporary directories with a mocked GitHub CLI; they never publish or change the source version.
 
 The 18 logic checks cover geometry, grid selections and shared boundaries, display selection and transfer, presets, shortcut defaults and key labels, and shortcut pause state. Another 13 AppKit checks exercise the grid picker off-screen, including hover and drag preview, release, cancellation, and row/column activation. They deliver events directly to test views without global input or Accessibility permission; the AppKit checks require a macOS GUI session. The fixture uses the host architecture. Its build prints its launch command; the blank test window logs only its own geometry and display bounds to a local JSON file.
 
@@ -90,3 +128,8 @@ Swift source files are under `Sources/TileRudder/`.
 - `Settings.swift`, `HotKeys.swift`, `main.swift`: persistence, global shortcuts, and app lifecycle.
 - `Resources/Info.plist`: app metadata and deployment policy.
 - `scripts/`: shared build configuration, build/test/verification/fixture entry points, and CI packaging.
+
+## References
+
+- [GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) — runner labels and CPU architecture used by the build matrix.
+- [GitHub CLI: release create](https://cli.github.com/manual/gh_release_create) — existing-tag verification, generated notes, and release asset upload behavior.
