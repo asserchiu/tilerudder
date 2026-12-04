@@ -1,20 +1,38 @@
 # Manual verification
 
-Use a blank window and physical keyboard input. Do not automate global shortcuts or log out of a session containing unsaved work.
+Run this checklist on the target Mac and macOS version. Supported architectures and minimum versions are listed in the [README](../README.md#requirements). Automated tests and cross-building do not verify GUI behavior, Accessibility consent, or login startup on another OS or machine.
 
-## Intel macOS Sonoma and Sequoia acceptance
+Use a blank window and physical keyboard input. Save your work before any login test.
 
-Build with `TARGET_ARCH=x86_64`, transfer `TileRudder-x86_64.zip` and its checksum to an Intel Mac running macOS 14 or 15, and verify:
+## Prepare a package
+
+On a Mac with developer tools installed, run one of these commands from the repository root:
 
 ```bash
+# Apple Silicon package.
+TARGET_ARCH=arm64 bash scripts/ci.sh
+
+# Intel package.
+TARGET_ARCH=x86_64 bash scripts/ci.sh
+```
+
+These commands run logic tests for the build machine's architecture. To run Intel logic tests as well, set `TEST_ARCH=x86_64`; executing them on Apple Silicon requires Rosetta. See the [development guide](development.md#ci-and-packaging) for build options.
+
+Transfer the matching ZIP and `.sha256` file from `.build/ci/<architecture>/artifacts/` to the target Mac. In the directory containing both files, run the matching checksum command:
+
+```bash
+# Apple Silicon package.
+shasum -a 256 -c TileRudder-arm64.zip.sha256
+
+# Intel package.
 shasum -a 256 -c TileRudder-x86_64.zip.sha256
 ```
 
-Extract the app to a stable location. For an independently repeated build verification, run `TARGET_ARCH=x86_64 bash scripts/verify-app.sh /path/to/TileRudder.app` from a checkout with developer tools installed.
+Extract the app to a permanent location, then follow the README's first-run permission steps. Record macOS version, CPU architecture, app version, and ZIP checksum with the results. Mark unavailable hardware-dependent checks as not tested.
 
-Record macOS version, CPU, build version, and the ZIP checksum alongside the result. The default ad-hoc build is not notarized; public distribution signing is a separate step.
+## Checklist
 
-- [ ] App opens on the target Intel macOS version, with the TileRudder menu bar icon and Settings window.
+- [ ] App opens with the TileRudder menu bar icon and Settings window.
 - [ ] Grant Accessibility permission; Check Access reflects its actual state.
 - [ ] Each half, corner, maximize, and Center action works with one physical shortcut.
 - [ ] Center uses the selected point/percentage size and stays within the usable display area.
@@ -27,9 +45,3 @@ Record macOS version, CPU, build version, and the ZIP checksum alongside the res
 - [ ] Re-registering or recording shortcuts does not accidentally cancel suspension.
 - [ ] Settings tabs fit without clipped controls; the saved-size list scrolls after five entries.
 - [ ] Launch at Login reflects System Settings. Enable, approve if needed, and verify at the next safe login. Restore the tester's preferred state afterward.
-
-## Current validation boundary
-
-Automated tests and package verification can run on Apple Silicon. Executing an x86_64 test binary there uses Rosetta and exercises Intel code, but does not verify Intel hardware, macOS 14/15 UI behavior, Accessibility consent, or login startup. Mark each Intel macOS version’s GUI acceptance complete only after running the checklist on that OS and hardware.
-
-On 2026-12-04, the user reported that the previous macOS 15-targeted build was working reasonably well on Intel Sequoia, with further observation planned. This is preliminary feedback, not a completed checklist. The new macOS 14-targeted build still needs GUI verification on Intel Sonoma.
