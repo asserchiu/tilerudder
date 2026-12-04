@@ -25,6 +25,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.execute(action)
         }
         panel.onSelect = { [weak self] action, target, preset in self?.execute(action, target: target, preset: preset) }
+        panel.onSelectGrid = { [weak self] selection, target in
+            guard let self = self else { return }
+            do {
+                try self.manager.perform(selection, target: target) { [weak self] result in
+                    self?.reportWindowOperation(result)
+                }
+            } catch { self.showHUD(error.localizedDescription) }
+        }
         panel.onSettings = { [weak self] in self?.preferences.show() }
         preferences.onChange = { [weak self] in self?.registerHotKeys() }
         preferences.onRecording = { [weak self] recording in
@@ -203,16 +211,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             panel.hide()
             let completion: (Result<String?, Error>) -> Void = { [weak self] result in
-                switch result {
-                case .success(let note): if let note = note { self?.showHUD(note) }
-                case .failure(let error): self?.showHUD(error.localizedDescription)
-                }
+                self?.reportWindowOperation(result)
             }
             if action == .undo { try manager.undo(completion: completion) }
             else { try manager.perform(action, target: try target ?? manager.capture(),
                                        preset: preset ?? settings.center, completion: completion) }
         } catch {
             showHUD(error.localizedDescription)
+        }
+    }
+
+    private func reportWindowOperation(_ result: Result<String?, Error>) {
+        switch result {
+        case .success(let note): if let note = note { showHUD(note) }
+        case .failure(let error): showHUD(error.localizedDescription)
         }
     }
 

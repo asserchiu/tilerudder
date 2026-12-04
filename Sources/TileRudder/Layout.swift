@@ -66,6 +66,32 @@ struct CenterPreset: Codable, Equatable {
     }
 }
 
+struct GridSelection: Equatable {
+    let divisions: Int
+    let rows: ClosedRange<Int>
+    let columns: ClosedRange<Int>
+
+    init?(divisions: Int, startRow: Int, startColumn: Int, endRow: Int, endColumn: Int) {
+        guard [3, 4].contains(divisions),
+              [startRow, startColumn, endRow, endColumn].allSatisfy({ (0..<divisions).contains($0) }) else { return nil }
+        self.divisions = divisions
+        rows = min(startRow, endRow)...max(startRow, endRow)
+        columns = min(startColumn, endColumn)...max(startColumn, endColumn)
+    }
+
+    var unitRect: CGRect {
+        // Derive the far edge from its index, rather than accumulating cell widths.
+        // Both sides of a shared boundary must round to the same display coordinate.
+        let x = CGFloat(columns.lowerBound) / CGFloat(divisions)
+        let y = CGFloat(rows.lowerBound) / CGFloat(divisions)
+        return CGRect(x: x, y: y,
+                      width: CGFloat(columns.upperBound + 1) / CGFloat(divisions) - x,
+                      height: CGFloat(rows.upperBound + 1) / CGFloat(divisions) - y)
+    }
+
+    var summary: String { "\(columns.count)/\(divisions) width × \(rows.count)/\(divisions) height" }
+}
+
 enum Layout {
     static func matches(_ actual: CGRect, _ desired: CGRect, tolerance: CGFloat = 2) -> Bool {
         abs(actual.minX - desired.minX) <= tolerance && abs(actual.minY - desired.minY) <= tolerance &&
@@ -74,18 +100,21 @@ enum Layout {
 
     static func frame(for action: Action, in bounds: CGRect, preset: CenterPreset) -> CGRect? {
         if let unit = action.unitRect {
-            let x = (bounds.width * unit.minX).rounded()
-            let y = (bounds.height * unit.minY).rounded()
-            let endX = (bounds.width * unit.maxX).rounded()
-            let endY = (bounds.height * unit.maxY).rounded()
-            return CGRect(x: bounds.minX + x, y: bounds.minY + y,
-                          width: endX - x, height: endY - y)
+            return frame(forUnitRect: unit, in: bounds)
         }
         guard action == .center, preset.isValid else { return nil }
         let width = min(bounds.width, preset.relative ? bounds.width * preset.width / 100 : preset.width)
         let height = min(bounds.height, preset.relative ? bounds.height * preset.height / 100 : preset.height)
         return constrain(CGRect(x: (bounds.midX - width / 2).rounded(), y: (bounds.midY - height / 2).rounded(),
                                 width: width.rounded(), height: height.rounded()), to: bounds)
+    }
+
+    static func frame(forUnitRect unit: CGRect, in bounds: CGRect) -> CGRect {
+        let x = (bounds.width * unit.minX).rounded()
+        let y = (bounds.height * unit.minY).rounded()
+        let endX = (bounds.width * unit.maxX).rounded()
+        let endY = (bounds.height * unit.maxY).rounded()
+        return CGRect(x: bounds.minX + x, y: bounds.minY + y, width: endX - x, height: endY - y)
     }
 
     static func transfer(_ frame: CGRect, from source: CGRect, to destination: CGRect) -> CGRect {

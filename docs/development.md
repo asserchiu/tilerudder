@@ -30,7 +30,7 @@ bash scripts/ci.sh
 TARGET_ARCH=x86_64 TEST_ARCH=x86_64 bash scripts/ci.sh
 ```
 
-The CI entry point checks shell syntax, runs logic tests, builds the app, verifies its bundle identity, signature, CPU architecture, and minimum OS in both the plist and Mach-O executable, then creates a ZIP and SHA-256 checksum. Swift compiler and linker warnings fail the build. A failed build does not replace the previous app bundle.
+The CI entry point checks shell syntax, runs logic and off-screen grid interaction tests, builds the app, verifies its bundle identity, signature, CPU architecture, and minimum OS in both the plist and Mach-O executable, then creates a ZIP and SHA-256 checksum. Swift compiler and linker warnings fail the build. A failed build does not replace the previous app bundle.
 
 Outputs are isolated by architecture in `.build/ci/<architecture>/artifacts/`:
 
@@ -64,7 +64,7 @@ TEST_ARCH=x86_64 bash scripts/test.sh
 bash scripts/build-fixture.sh
 ```
 
-The 14 logic checks cover geometry, display selection and transfer, presets, shortcut defaults and key labels, and shortcut pause state. They need neither GUI automation nor Accessibility permission. The fixture uses the host architecture. Its build prints its launch command; the blank test window logs only its own geometry and display bounds to a local JSON file.
+The 18 logic checks cover geometry, grid selections and shared boundaries, display selection and transfer, presets, shortcut defaults and key labels, and shortcut pause state. Another 13 AppKit checks exercise the grid picker off-screen, including hover and drag preview, release, cancellation, and row/column activation. They deliver events directly to test views without global input or Accessibility permission; the AppKit checks require a macOS GUI session. The fixture uses the host architecture. Its build prints its launch command; the blank test window logs only its own geometry and display bounds to a local JSON file.
 
 Use the [manual checklist](verification.md) for GUI behavior, permissions, and login startup on each target architecture and OS. It uses physical keyboard input rather than scripted global keystrokes.
 
@@ -82,6 +82,8 @@ Swift source files are under `Sources/TileRudder/`.
 
 - `InterfaceStyle.swift`: shared spacing, typography, and settings/panel dimensions; list and window heights derive from these values.
 - `Preferences.swift`, `Panel.swift`, `MenuIcons.swift`: UI behavior and component-specific drawing.
+- `GridPicker.swift`: grid selection controls, drag tracking, and preview callbacks.
+- `HoverButton.swift`: shared pointer tracking for layout and grid buttons.
 - `Layout.swift`, `WindowManager.swift`: geometry and Accessibility operations.
 - `Settings.swift`, `HotKeys.swift`, `main.swift`: persistence, global shortcuts, and app lifecycle.
 - `Resources/Info.plist`: app metadata and deployment policy.

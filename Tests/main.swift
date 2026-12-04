@@ -11,6 +11,72 @@ func XCTUnwrap<T>(_ value: T?) throws -> T {
 }
 
 final class LayoutTests {
+    func testGridSelectionNormalizesReverseDrag() throws {
+        let forward = try XCTUnwrap(GridSelection(divisions: 3, startRow: 0, startColumn: 1, endRow: 2, endColumn: 2))
+        let reverse = try XCTUnwrap(GridSelection(divisions: 3, startRow: 2, startColumn: 2, endRow: 0, endColumn: 1))
+        XCTAssertEqual(forward, reverse)
+        XCTAssertEqual(forward.rows, 0...2)
+        XCTAssertEqual(forward.columns, 1...2)
+        XCTAssertEqual(Layout.frame(forUnitRect: reverse.unitRect, in: CGRect(x: -900, y: -300, width: 900, height: 600)),
+                       CGRect(x: -600, y: -300, width: 600, height: 600))
+    }
+
+    func testGridCellsTileOddDisplayWithoutGaps() throws {
+        let bounds = CGRect(x: -1511, y: -977, width: 1511, height: 977)
+        for divisions in [3, 4] {
+            var totalArea: CGFloat = 0
+            var previousRowEnd = bounds.minY
+            for row in 0..<divisions {
+                var previousColumnEnd = bounds.minX
+                for column in 0..<divisions {
+                    let cell = try XCTUnwrap(GridSelection(divisions: divisions, startRow: row, startColumn: column,
+                                                          endRow: row, endColumn: column))
+                    let frame = Layout.frame(forUnitRect: cell.unitRect, in: bounds)
+                    XCTAssertEqual(frame.minX, previousColumnEnd)
+                    XCTAssertEqual(frame.minY, previousRowEnd)
+                    previousColumnEnd = frame.maxX
+                    totalArea += frame.width * frame.height
+                    if column == divisions - 1 {
+                        XCTAssertEqual(frame.maxX, bounds.maxX)
+                        previousRowEnd = frame.maxY
+                    }
+                }
+            }
+            XCTAssertEqual(previousRowEnd, bounds.maxY)
+            XCTAssertEqual(totalArea, bounds.width * bounds.height)
+            let full = try XCTUnwrap(GridSelection(divisions: divisions, startRow: 0, startColumn: 0,
+                                                  endRow: divisions - 1, endColumn: divisions - 1))
+            XCTAssertEqual(Layout.frame(forUnitRect: full.unitRect, in: bounds), bounds)
+        }
+    }
+
+    func testGridRowsColumnsAndRectangleMatchCellUnion() throws {
+        let bounds = CGRect(x: -1511, y: 25, width: 1511, height: 977)
+        for divisions in [3, 4] {
+            // Exhaust every rectangular selection, including single cells, rows and columns.
+            for top in 0..<divisions { for left in 0..<divisions {
+                for bottom in top..<divisions { for right in left..<divisions {
+                    let selection = try XCTUnwrap(GridSelection(divisions: divisions, startRow: top, startColumn: left,
+                                                               endRow: bottom, endColumn: right))
+                    var union = CGRect.null
+                    for row in top...bottom { for column in left...right {
+                        let cell = try XCTUnwrap(GridSelection(divisions: divisions, startRow: row, startColumn: column,
+                                                              endRow: row, endColumn: column))
+                        union = union.union(Layout.frame(forUnitRect: cell.unitRect, in: bounds))
+                    } }
+                    XCTAssertEqual(Layout.frame(forUnitRect: selection.unitRect, in: bounds), union)
+                } }
+            } }
+        }
+    }
+
+    func testInvalidGridSelectionIsRejected() {
+        XCTAssertNil(GridSelection(divisions: 0, startRow: 0, startColumn: 0, endRow: 0, endColumn: 0))
+        XCTAssertNil(GridSelection(divisions: 2, startRow: 0, startColumn: 0, endRow: 1, endColumn: 1))
+        XCTAssertNil(GridSelection(divisions: 3, startRow: -1, startColumn: 0, endRow: 0, endColumn: 0))
+        XCTAssertNil(GridSelection(divisions: 4, startRow: 0, startColumn: 0, endRow: 4, endColumn: 0))
+    }
+
     func testPresetSortGroupsUnitsThenNumericWidthAndHeight() {
         let inputs = [
             CenterPreset(name: "percent90", width: 90, height: 90, relative: true),
@@ -157,4 +223,12 @@ let restored = try JSONDecoder().decode(ShortcutAvailability.self, from: JSONEnc
 XCTAssertFalse(restored.allowsShortcuts(at: now.addingTimeInterval(60)))
 XCTAssertEqual(restored.pauseUntil, availability.pauseUntil)
 print("PASS shortcut pause expiry, recording, disable and persistence")
-print("Passed 14 checks")
+try tests.testGridSelectionNormalizesReverseDrag()
+print("PASS testGridSelectionNormalizesReverseDrag")
+try tests.testGridCellsTileOddDisplayWithoutGaps()
+print("PASS testGridCellsTileOddDisplayWithoutGaps")
+try tests.testGridRowsColumnsAndRectangleMatchCellUnion()
+print("PASS testGridRowsColumnsAndRectangleMatchCellUnion")
+tests.testInvalidGridSelectionIsRejected()
+print("PASS testInvalidGridSelectionIsRejected")
+print("Passed 18 logic checks")

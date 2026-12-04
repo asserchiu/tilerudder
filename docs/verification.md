@@ -38,6 +38,13 @@ Extract the app to a permanent location, then follow the README's first-run perm
 - [ ] Center uses the selected point/percentage size and stays within the usable display area.
 - [ ] Undo restores the previous window position and size.
 - [ ] Panel buttons and presets preview without moving the window; clicking applies the preview.
+- [ ] Quick layouts, 3 × 3, and 4 × 4 fit without clipping in light/dark appearance; changing modes clears the preview and preserves the original target.
+- [ ] Grid cell, Row, and Col hover previews match the target display’s usable area; mouse release applies once and closes the panel.
+- [ ] Drag in all four directions, including backtracking and leaving/re-entering the grid: the preview follows the rectangular selection without moving the target until release.
+- [ ] Release a cell drag outside the grid, press Escape during a drag, or close the panel: no placement occurs and the preview disappears. Reopening starts with no selection.
+- [ ] Grid placements undo correctly, including on a secondary display and with windows that limit their minimum size.
+- [ ] Grid controls expose row/column labels to VoiceOver and activate through keyboard navigation when macOS keyboard navigation is enabled.
+- [ ] With no target or Accessibility access, placement controls are disabled.
 - [ ] Preset add/remove/reorder/auto-sort persists after quitting and relaunching.
 - [ ] A custom shortcut, including Return or keypad Enter, survives relaunch and is labeled correctly.
 - [ ] Previous/next display works with different display sizes and positions, when multiple displays are available.

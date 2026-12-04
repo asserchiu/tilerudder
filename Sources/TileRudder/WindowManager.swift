@@ -78,12 +78,7 @@ final class WindowManager {
     }
 
     func destination(for action: Action, target: WindowTarget, preset: CenterPreset) throws -> CGRect {
-        try validate(target)
-        let current = try frame(of: target)
-        let screens = displays
-        guard let index = Layout.closestScreen(to: current, screens: screens.map(\.frame)) else {
-            throw WindowFailure(message: "No display is available.")
-        }
+        let (current, screens, index) = try layoutContext(for: target)
         if action == .previousMonitor || action == .nextMonitor {
             guard screens.count > 1 else { throw WindowFailure(message: "Only one display is connected.") }
             let next = (index + (action == .nextMonitor ? 1 : screens.count - 1)) % screens.count
@@ -98,8 +93,35 @@ final class WindowManager {
     func perform(_ action: Action, target: WindowTarget, preset: CenterPreset,
                  completion: @escaping (Result<String?, Error>) -> Void) throws {
         let desired = try destination(for: action, target: target, preset: preset)
+        try perform(desired, target: target, label: action.rawValue, completion: completion)
+    }
+
+    func destination(for selection: GridSelection, target: WindowTarget) throws -> CGRect {
+        let (_, screens, index) = try layoutContext(for: target)
+        return Layout.frame(forUnitRect: selection.unitRect, in: screens[index].visible)
+    }
+
+    func perform(_ selection: GridSelection, target: WindowTarget,
+                 completion: @escaping (Result<String?, Error>) -> Void) throws {
+        let desired = try destination(for: selection, target: target)
+        try perform(desired, target: target, label: "grid \(selection.divisions)×\(selection.divisions) \(selection.summary)",
+                    completion: completion)
+    }
+
+    private func layoutContext(for target: WindowTarget) throws -> (CGRect, [DisplayArea], Int) {
+        try validate(target)
+        let current = try frame(of: target)
+        let screens = displays
+        guard let index = Layout.closestScreen(to: current, screens: screens.map(\.frame)) else {
+            throw WindowFailure(message: "No display is available.")
+        }
+        return (current, screens, index)
+    }
+
+    private func perform(_ desired: CGRect, target: WindowTarget, label: String,
+                         completion: @escaping (Result<String?, Error>) -> Void) throws {
         let previous = try frame(of: target)
-        trace("action=\(action.rawValue) pid=\(target.pid) from=\(previous) desired=\(desired)")
+        trace("action=\(label) pid=\(target.pid) from=\(previous) desired=\(desired)")
         // Keep history before writing: some apps move successfully but reject resizing.
         history.append(UndoEntry(target: target, frame: previous))
         if history.count > 30 { history.removeFirst() }

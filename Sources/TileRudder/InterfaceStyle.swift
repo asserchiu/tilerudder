@@ -43,7 +43,8 @@ enum InterfaceStyle {
     }
 
     enum Panel {
-        static let size = NSSize(width: 540, height: 475)
+        static let size = NSSize(width: 540, height: 550)
+        static let pickerSize = NSSize(width: 482, height: 278)
         static let tileSize = NSSize(width: 154, height: 86)
         static let diagramSize = NSSize(width: 64, height: 40)
         static let insets = NSEdgeInsets(top: 18, left: 20, bottom: 18, right: 20)

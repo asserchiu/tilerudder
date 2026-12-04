@@ -15,3 +15,10 @@ printf 'Test architecture: %s (host: %s), minimum macOS: %s\n' "$test_arch" "$ho
     Sources/TileRudder/Layout.swift Sources/TileRudder/Settings.swift Tests/main.swift \
     -o "$test_dir/LayoutChecks"
 "$test_dir/LayoutChecks"
+# Exercise the AppKit picker off-screen using local events, never global input.
+"$swift_compiler" "${compiler_flags[@]}" -Onone \
+    -target "$test_arch-apple-macos$test_minimum_macos" \
+    Sources/TileRudder/Layout.swift Sources/TileRudder/InterfaceStyle.swift \
+    Sources/TileRudder/HoverButton.swift Sources/TileRudder/GridPicker.swift Tests/GridPicker/main.swift \
+    -o "$test_dir/GridPickerChecks"
+"$test_dir/GridPickerChecks"

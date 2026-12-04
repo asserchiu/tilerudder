@@ -12,19 +12,8 @@ final class FloatingPanel: NSPanel {
     override func cancelOperation(_ sender: Any?) { cancel?() }
 }
 
-final class LayoutButton: NSButton {
+final class LayoutButton: HoverButton {
     var actionKind: Action = .center
-    var hover: ((Bool) -> Void)?
-    private var hoverArea: NSTrackingArea?
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let hoverArea = hoverArea { removeTrackingArea(hoverArea) }
-        hoverArea = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
-        addTrackingArea(hoverArea!)
-    }
-    override func mouseEntered(with event: NSEvent) { hover?(true) }
-    override func mouseExited(with event: NSEvent) { hover?(false) }
 }
 
 final class DiagramView: NSView {
@@ -61,7 +50,11 @@ final class ConfigurationPanel: NSObject, NSWindowDelegate, NSMenuDelegate {
     private var targetWindow: WindowTarget?
     private var monitor: Any?
     private weak var presetMenu: NSMenu?
+    private var mode = 0
+    private var gridPicker: GridPicker?
+    private weak var selectionHint: NSTextField?
     var onSelect: ((Action, WindowTarget, CenterPreset) -> Void)?
+    var onSelectGrid: ((GridSelection, WindowTarget) -> Void)?
     var onSettings: (() -> Void)?
 
     init(manager: WindowManager, settings: Settings) {
@@ -108,6 +101,7 @@ final class ConfigurationPanel: NSObject, NSWindowDelegate, NSMenuDelegate {
     }
 
     func hide() {
+        gridPicker?.cancelSelection()
         preview.orderOut(nil)
         panel.orderOut(nil)
         targetWindow = nil
@@ -118,22 +112,46 @@ final class ConfigurationPanel: NSObject, NSWindowDelegate, NSMenuDelegate {
     func windowWillClose(_ notification: Notification) { hide() }
 
     private func rebuild() {
+        gridPicker?.cancelSelection()
+        gridPicker = nil
         let root = NSStackView()
         root.orientation = .vertical
         root.spacing = InterfaceStyle.Panel.sectionGap
         root.edgeInsets = InterfaceStyle.Panel.insets
-        let instruction = targetWindow != nil ? "Hover to preview. Click to apply. Esc to cancel."
+        let modes = NSSegmentedControl(labels: ["Quick layouts", "3 × 3", "4 × 4"], trackingMode: .selectOne,
+                                       target: self, action: #selector(selectMode(_:)))
+        modes.selectedSegment = mode
+        modes.setAccessibilityLabel("Layout mode")
+        root.addArrangedSubview(modes)
+        let instruction = targetWindow != nil ? (mode == 0 ? "Hover to preview. Click to apply. Esc to cancel."
+            : "Select a row or column, or drag across cells. Release to apply.")
             : "Enable Accessibility access and select another app window first."
         let hint = NSTextField(wrappingLabelWithString: instruction)
         hint.preferredMaxLayoutWidth = InterfaceStyle.Panel.hintWidth
         root.addArrangedSubview(hint)
-        let rows: [[Action]] = [[.upperLeft, .up, .upperRight], [.left, .maximize, .right], [.lowerLeft, .down, .lowerRight]]
-        for actions in rows {
-            let row = NSStackView()
-            row.spacing = InterfaceStyle.controlGap
-            for action in actions { row.addArrangedSubview(tile(action)) }
-            root.addArrangedSubview(row)
+        if mode == 0 {
+            let rows: [[Action]] = [[.upperLeft, .up, .upperRight], [.left, .maximize, .right], [.lowerLeft, .down, .lowerRight]]
+            for actions in rows {
+                let row = NSStackView()
+                row.spacing = InterfaceStyle.controlGap
+                for action in actions { row.addArrangedSubview(tile(action)) }
+                root.addArrangedSubview(row)
+            }
+        } else {
+            let picker = GridPicker(divisions: mode == 1 ? 3 : 4, enabled: targetWindow != nil)
+            picker.onPreview = { [weak self] selection in self?.showGridPreview(selection) }
+            picker.onSelect = { [weak self] selection in
+                guard let self = self, let target = self.targetWindow else { return }
+                self.hide()
+                self.onSelectGrid?(selection, target)
+            }
+            gridPicker = picker
+            root.addArrangedSubview(picker)
         }
+        let selectionLabel = NSTextField(labelWithString: "Esc to cancel")
+        selectionLabel.font = InterfaceStyle.detailFont
+        selectionHint = selectionLabel
+        root.addArrangedSubview(selectionLabel)
         let centerRow = NSStackView()
         centerRow.spacing = InterfaceStyle.controlGap
         centerRow.addArrangedSubview(smallButton("Center: \(settings.center.name)", action: .center))
@@ -162,6 +180,21 @@ final class ConfigurationPanel: NSObject, NSWindowDelegate, NSMenuDelegate {
         root.addArrangedSubview(settingsButton)
         panel.contentView = root
         panel.setContentSize(InterfaceStyle.Panel.size)
+    }
+
+    @objc private func selectMode(_ sender: NSSegmentedControl) {
+        mode = sender.selectedSegment
+        preview.orderOut(nil)
+        rebuild()
+    }
+
+    private func showGridPreview(_ selection: GridSelection?) {
+        selectionHint?.stringValue = selection?.summary ?? "Esc to cancel"
+        guard let selection = selection, let target = targetWindow else {
+            displayPreview(nil)
+            return
+        }
+        displayPreview(try? manager.destination(for: selection, target: target))
     }
 
     private func tile(_ action: Action) -> NSView {
@@ -195,8 +228,15 @@ final class ConfigurationPanel: NSObject, NSWindowDelegate, NSMenuDelegate {
     }
 
     private func showPreview(_ action: Action?, preset: CenterPreset? = nil) {
-        guard let action = action, let target = targetWindow,
-              let rect = try? manager.destination(for: action, target: target, preset: preset ?? settings.center) else {
+        guard let action = action, let target = targetWindow else {
+            displayPreview(nil)
+            return
+        }
+        displayPreview(try? manager.destination(for: action, target: target, preset: preset ?? settings.center))
+    }
+
+    private func displayPreview(_ rect: CGRect?) {
+        guard let rect = rect else {
             preview.orderOut(nil)
             return
         }

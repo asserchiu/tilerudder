@@ -51,7 +51,9 @@ Maximize fills the current desktop's usable area without entering a separate mac
 
 ## Layout panel and saved sizes
 
-The panel provides nine spatially arranged buttons for halves, corners, and maximize. Hover to preview; click to apply. **Center presets…** also previews sizes as you hover over entries or select them with arrow keys. Escape, closing the panel, or clicking another app cancels it. The panel remembers the original target window.
+Switch between **Quick layouts**, **3 × 3**, and **4 × 4**. Quick layouts provides nine spatially arranged buttons for halves, corners, and maximize. In a grid, click a cell, use **Row** or **Col** to select a whole row or column, or drag across cells to select a rectangle. Hovering and dragging preview the requested area on the target display without moving the window. Releasing the mouse applies the selection and closes the panel; releasing outside the grid cancels a cell drag.
+
+**Center presets…** also previews sizes as you hover over entries or select them with arrow keys. Escape, closing the panel, or clicking another app cancels it. The panel remembers the original target window and retains its layout mode until the app quits. Grid placements support Undo, just like quick layouts.
 
 Center defaults to **1280 × 800 logical points**, not physical Retina pixels. In **Settings → Layout**, choose fixed dimensions or display percentages. **Set as Default** changes the Center shortcut's size; **Save Preset** adds a size to the panel. Fresh settings include 75% and 90% presets.
 
