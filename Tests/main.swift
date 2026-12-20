@@ -78,10 +78,12 @@ final class LayoutTests {
     }
 
     func testInvalidGridSelectionIsRejected() {
-        XCTAssertNil(GridSelection(divisions: 0, startRow: 0, startColumn: 0, endRow: 0, endColumn: 0))
+        XCTAssertNil(GridSelection(divisions: 0, startRow: 0, startColumn: 0, endRow: 1, endColumn: 1))
         XCTAssertNil(GridSelection(divisions: 2, startRow: 0, startColumn: 0, endRow: 1, endColumn: 1))
         XCTAssertNil(GridSelection(divisions: 3, startRow: -1, startColumn: 0, endRow: 0, endColumn: 0))
         XCTAssertNil(GridSelection(divisions: 4, startRow: 0, startColumn: 0, endRow: 4, endColumn: 0))
+        XCTAssertNil(GridSelection(divisions: 3, startRow: 0, startColumn: -1, endRow: 0, endColumn: 0))
+        XCTAssertNil(GridSelection(divisions: 4, startRow: 0, startColumn: 0, endRow: 0, endColumn: 4))
     }
 
     func testPresetSortGroupsUnitsThenNumericWidthAndHeight() {
@@ -109,10 +111,15 @@ final class LayoutTests {
     }
     func testCompletionRequiresBothPositionAndSize() {
         let desired = CGRect(x: 260, y: 165, width: 1280, height: 800)
-        XCTAssertFalse(Layout.matches(CGRect(x: 100, y: 150, width: 1280, height: 800), desired))
-        XCTAssertFalse(Layout.matches(CGRect(x: 260, y: 165, width: 900, height: 632), desired))
         XCTAssertEqual(Layout.matches(desired, desired), true)
-        XCTAssertEqual(Layout.matches(CGRect(x: 261, y: 164, width: 1279, height: 801), desired), true)
+        for axis in [\CGRect.origin.x, \.origin.y, \.size.width, \.size.height] {
+            for (offset, expected) in [(-3, false), (-2, true), (2, true), (3, false)] {
+                var actual = desired
+                actual[keyPath: axis] += CGFloat(offset)
+                precondition(Layout.matches(actual, desired) == expected,
+                             "Unexpected match result for \(actual) against \(desired)")
+            }
+        }
     }
     func testHalvesCoverOddWidthWithoutGapOrOverlap() throws {
         let screen = CGRect(x: -1511, y: 25, width: 1511, height: 977)
@@ -123,10 +130,25 @@ final class LayoutTests {
         XCTAssertEqual(left.height, screen.height)
     }
 
-    func testQuarterUsesTopLeftCoordinates() {
-        let screen = CGRect(x: -1920, y: -500, width: 1920, height: 1080)
-        XCTAssertEqual(Layout.frame(for: .lowerRight, in: screen, preset: .standard),
-                       CGRect(x: -960, y: 40, width: 960, height: 540))
+    func testEveryActionHasExpectedFrame() {
+        let screen = CGRect(x: 100, y: 200, width: 1000, height: 800)
+        let expected: [(Action, CGRect?)] = [
+            (.left, CGRect(x: 100, y: 200, width: 500, height: 800)),
+            (.right, CGRect(x: 600, y: 200, width: 500, height: 800)),
+            (.up, CGRect(x: 100, y: 200, width: 1000, height: 400)),
+            (.down, CGRect(x: 100, y: 600, width: 1000, height: 400)),
+            (.upperLeft, CGRect(x: 100, y: 200, width: 500, height: 400)),
+            (.upperRight, CGRect(x: 600, y: 200, width: 500, height: 400)),
+            (.lowerLeft, CGRect(x: 100, y: 600, width: 500, height: 400)),
+            (.lowerRight, CGRect(x: 600, y: 600, width: 500, height: 400)),
+            (.maximize, CGRect(x: 100, y: 200, width: 1000, height: 800)),
+            (.center, CGRect(x: 100, y: 200, width: 1000, height: 800)),
+            (.previousMonitor, nil), (.nextMonitor, nil), (.undo, nil), (.panel, nil)
+        ]
+        XCTAssertEqual(expected.map(\.0), Action.allCases)
+        for (action, frame) in expected {
+            XCTAssertEqual(Layout.frame(for: action, in: screen, preset: .standard), frame)
+        }
     }
 
     func testCenterDefaultsAndSmallDisplayClamp() {
@@ -137,17 +159,17 @@ final class LayoutTests {
     }
 
     func testRelativeCenter() {
-        let preset = CenterPreset(name: "75%", width: 75, height: 75, relative: true)
+        let preset = CenterPreset(name: "50% × 90%", width: 50, height: 90, relative: true)
         XCTAssertEqual(Layout.frame(for: .center, in: CGRect(x: 0, y: 0, width: 1600, height: 1000), preset: preset),
-                       CGRect(x: 200, y: 125, width: 1200, height: 750))
+                       CGRect(x: 400, y: 50, width: 800, height: 900))
     }
 
     func testMonitorTransferPreservesNormalizedGeometry() {
-        let source = CGRect(x: 0, y: 25, width: 1920, height: 1000)
-        let target = CGRect(x: -1280, y: -400, width: 1280, height: 800)
-        let frame = CGRect(x: 960, y: 25, width: 960, height: 1000)
+        let source = CGRect(x: 100, y: 200, width: 1000, height: 800)
+        let target = CGRect(x: -500, y: -300, width: 2000, height: 1200)
+        let frame = CGRect(x: 350, y: 400, width: 200, height: 200)
         XCTAssertEqual(Layout.transfer(frame, from: source, to: target),
-                       CGRect(x: -640, y: -400, width: 640, height: 800))
+                       CGRect(x: 0, y: 0, width: 400, height: 300))
     }
 
     func testTransferClampsOffScreenWindow() {
@@ -155,6 +177,9 @@ final class LayoutTests {
         let target = CGRect(x: 1920, y: 0, width: 1280, height: 720)
         let actual = Layout.transfer(CGRect(x: -500, y: -500, width: 3000, height: 2000), from: source, to: target)
         XCTAssertEqual(actual, target)
+        let bounds = CGRect(x: 0, y: 0, width: 1000, height: 1000)
+        XCTAssertEqual(Layout.constrain(CGRect(x: 900, y: 900, width: 500, height: 500), to: bounds),
+                       CGRect(x: 500, y: 500, width: 500, height: 500))
     }
 
     func testCoordinateConversionIsReversibleForUpperMonitor() {
@@ -165,92 +190,101 @@ final class LayoutTests {
     }
 
     func testSourceDisplayUsesLargestIntersectionAndNearestFallback() {
-        let screens = [CGRect(x: -1000, y: 0, width: 1000, height: 800), CGRect(x: 0, y: 0, width: 1600, height: 1000)]
-        XCTAssertEqual(Layout.closestScreen(to: CGRect(x: -100, y: 0, width: 600, height: 800), screens: screens), 1)
-        XCTAssertEqual(Layout.closestScreen(to: CGRect(x: -3000, y: 0, width: 300, height: 300), screens: screens), 0)
+        let screens = [CGRect(x: 0, y: 0, width: 1000, height: 1000),
+                       CGRect(x: 1000, y: 0, width: 3000, height: 1000)]
+        // The window center is nearer display 0, but most of its area is on display 1.
+        XCTAssertEqual(Layout.closestScreen(to: CGRect(x: 900, y: 100, width: 1000, height: 500), screens: screens), 1)
+        XCTAssertEqual(Layout.closestScreen(to: CGRect(x: 5000, y: 100, width: 300, height: 300), screens: screens), 1)
+        XCTAssertEqual(Layout.closestScreen(to: CGRect(x: 300, y: 100, width: 900, height: 500), screens: screens), 0)
+        XCTAssertEqual(Layout.closestScreen(to: CGRect(x: -500, y: 100, width: 300, height: 300), screens: screens), 0)
         XCTAssertNil(Layout.closestScreen(to: .zero, screens: []))
     }
 
     func testInvalidPresetIsRejected() {
-        XCTAssertFalse(CenterPreset(name: "bad", width: .nan, height: 800, relative: false).isValid)
-        XCTAssertFalse(CenterPreset(name: "bad", width: 101, height: 75, relative: true).isValid)
+        XCTAssertFalse(CenterPreset(name: "infinite width", width: .infinity, height: 800, relative: false).isValid)
+        XCTAssertFalse(CenterPreset(name: "infinite height", width: 1280, height: .infinity, relative: false).isValid)
+        XCTAssertFalse(CenterPreset(name: "zero width", width: 0, height: 800, relative: false).isValid)
+        XCTAssertFalse(CenterPreset(name: "zero height", width: 1280, height: 0, relative: false).isValid)
+        XCTAssertFalse(CenterPreset(name: "wide percent", width: 101, height: 75, relative: true).isValid)
+        XCTAssertFalse(CenterPreset(name: "tall percent", width: 50, height: 101, relative: true).isValid)
         XCTAssertNil(Layout.frame(for: .center, in: CGRect(x: 0, y: 0, width: 1000, height: 1000),
-                                  preset: CenterPreset(name: "bad", width: -1, height: 800, relative: false)))
+                                  preset: CenterPreset(name: "negative width", width: -1, height: 800, relative: false)))
     }
 
-    func testDefaultShortcutsAreUniqueAndMatchSizeUp() {
-        let shortcuts = Action.allCases.map { Shortcut.defaults(for: $0) }
+    func testEveryActionHasExpectedDefaultShortcut() {
+        let expected: [(Action, String)] = [
+            (.left, "⌃⌥⌘←"), (.right, "⌃⌥⌘→"), (.up, "⌃⌥⌘↑"), (.down, "⌃⌥⌘↓"),
+            (.upperLeft, "⌃⌥⌘U"), (.upperRight, "⌃⌥⌘I"),
+            (.lowerLeft, "⌃⌥⌘J"), (.lowerRight, "⌃⌥⌘K"),
+            (.maximize, "⌃⌥⌘M"), (.center, "⌃⌥⌘C"),
+            (.previousMonitor, "⌃⌥←"), (.nextMonitor, "⌃⌥→"),
+            (.undo, "⌃⌥⌘/"), (.panel, "⌃⌥⌘Space")
+        ]
+        XCTAssertEqual(expected.map(\.0), Action.allCases)
+        for (action, display) in expected { XCTAssertEqual(Shortcut.defaults(for: action).display, display) }
+        let shortcuts = expected.map { Shortcut.defaults(for: $0.0) }
         XCTAssertEqual(Set(shortcuts.map { "\($0.keyCode):\($0.modifiers)" }).count, Action.allCases.count)
-        XCTAssertEqual(Shortcut.defaults(for: .left).display, "⌃⌥⌘←")
-        XCTAssertEqual(Shortcut.defaults(for: .center).display, "⌃⌥⌘C")
-        XCTAssertEqual(Shortcut.defaults(for: .previousMonitor).display, "⌃⌥←")
-        XCTAssertEqual([Action.upperLeft, .upperRight, .lowerLeft, .lowerRight].map { Shortcut.defaults(for: $0).display },
-                       ["⌃⌥⌘U", "⌃⌥⌘I", "⌃⌥⌘J", "⌃⌥⌘K"])
+    }
+
+    func testShortcutPauseAndSettingsPersistence() throws {
+        let now = Date(timeIntervalSince1970: 1000)
+        var availability = ShortcutAvailability()
+        XCTAssertEqual(availability.allowsShortcuts(at: now), true)
+        availability.pauseUntil = now.addingTimeInterval(30)
+        XCTAssertEqual(availability.remainingSeconds(at: now.addingTimeInterval(0.1)), 30)
+        XCTAssertFalse(availability.allowsShortcuts(at: now.addingTimeInterval(29.9)))
+        XCTAssertEqual(availability.allowsShortcuts(at: now.addingTimeInterval(30)), true)
+        XCTAssertEqual(availability.allowsShortcuts(at: now.addingTimeInterval(60)), true)
+        XCTAssertEqual(availability.remainingSeconds(at: now.addingTimeInterval(60)), 0)
+        XCTAssertFalse(availability.allowsShortcuts(at: now.addingTimeInterval(60), recording: true))
+        availability.disabled = true
+        XCTAssertFalse(availability.allowsShortcuts(at: now.addingTimeInterval(60)))
+        let decoded = try JSONDecoder().decode(ShortcutAvailability.self, from: JSONEncoder().encode(availability))
+        XCTAssertEqual(decoded.disabled, availability.disabled)
+        XCTAssertEqual(decoded.pauseUntil, availability.pauseUntil)
+
+        let defaults = MemoryDefaults()
+        let written = Settings(defaults: defaults)
+        written.shortcutAvailability.disabled = true
+        written.shortcutAvailability.pauseUntil = now.addingTimeInterval(123)
+        written.center = CenterPreset(name: "Custom center", width: 640, height: 480, relative: false)
+        written.presets = [CenterPreset(name: "Half wide", width: 50, height: 90, relative: true),
+                           CenterPreset(name: "Fixed", width: 900, height: 700, relative: false)]
+        written.shortcuts = [Action.up.rawValue: Shortcut(keyCode: 12, modifiers: 345),
+                             Action.panel.rawValue: Shortcut(keyCode: 13, modifiers: 678)]
+
+        let restored = Settings(defaults: defaults)
+        XCTAssertEqual(restored.shortcutAvailability.disabled, true)
+        XCTAssertEqual(restored.shortcutAvailability.pauseUntil, now.addingTimeInterval(123))
+        XCTAssertEqual(restored.center, written.center)
+        XCTAssertEqual(restored.presets, written.presets)
+        XCTAssertEqual(restored.shortcuts, written.shortcuts)
     }
 }
 
 let tests = LayoutTests()
-try tests.testHalvesCoverOddWidthWithoutGapOrOverlap()
-print("PASS testHalvesCoverOddWidthWithoutGapOrOverlap")
-tests.testQuarterUsesTopLeftCoordinates()
-print("PASS testQuarterUsesTopLeftCoordinates")
-tests.testCenterDefaultsAndSmallDisplayClamp()
-print("PASS testCenterDefaultsAndSmallDisplayClamp")
-tests.testRelativeCenter()
-print("PASS testRelativeCenter")
-tests.testMonitorTransferPreservesNormalizedGeometry()
-print("PASS testMonitorTransferPreservesNormalizedGeometry")
-tests.testTransferClampsOffScreenWindow()
-print("PASS testTransferClampsOffScreenWindow")
-tests.testCoordinateConversionIsReversibleForUpperMonitor()
-print("PASS testCoordinateConversionIsReversibleForUpperMonitor")
-tests.testSourceDisplayUsesLargestIntersectionAndNearestFallback()
-print("PASS testSourceDisplayUsesLargestIntersectionAndNearestFallback")
-tests.testInvalidPresetIsRejected()
-print("PASS testInvalidPresetIsRejected")
-tests.testDefaultShortcutsAreUniqueAndMatchSizeUp()
-print("PASS testDefaultShortcutsAreUniqueAndMatchSizeUp")
-tests.testCompletionRequiresBothPositionAndSize()
-print("PASS testCompletionRequiresBothPositionAndSize")
-tests.testReturnAndKeypadEnterLabelsMatchMenuBindings()
-print("PASS testReturnAndKeypadEnterLabelsMatchMenuBindings")
-tests.testPresetSortGroupsUnitsThenNumericWidthAndHeight()
-print("PASS testPresetSortGroupsUnitsThenNumericWidthAndHeight")
-let now = Date(timeIntervalSince1970: 1000)
-var availability = ShortcutAvailability()
-XCTAssertEqual(availability.allowsShortcuts(at: now), true)
-availability.pauseUntil = now.addingTimeInterval(30)
-XCTAssertEqual(availability.remainingSeconds(at: now.addingTimeInterval(0.1)), 30)
-XCTAssertFalse(availability.allowsShortcuts(at: now.addingTimeInterval(29.9)))
-XCTAssertEqual(availability.allowsShortcuts(at: now.addingTimeInterval(30)), true)
-XCTAssertFalse(availability.allowsShortcuts(at: now.addingTimeInterval(60), recording: true))
-availability.disabled = true
-XCTAssertFalse(availability.allowsShortcuts(at: now.addingTimeInterval(60)))
-let restored = try JSONDecoder().decode(ShortcutAvailability.self, from: JSONEncoder().encode(availability))
-XCTAssertFalse(restored.allowsShortcuts(at: now.addingTimeInterval(60)))
-XCTAssertEqual(restored.pauseUntil, availability.pauseUntil)
-let defaults = MemoryDefaults()
-let written = Settings(defaults: defaults)
-written.shortcutAvailability.disabled = true
-written.shortcutAvailability.pauseUntil = now.addingTimeInterval(123)
-written.center = CenterPreset(name: "Custom center", width: 640, height: 480, relative: false)
-written.presets = [CenterPreset(name: "Half wide", width: 50, height: 90, relative: true),
-                   CenterPreset(name: "Fixed", width: 900, height: 700, relative: false)]
-written.shortcuts = [Action.up.rawValue: Shortcut(keyCode: 12, modifiers: 345),
-                     Action.panel.rawValue: Shortcut(keyCode: 13, modifiers: 678)]
-let reloaded = Settings(defaults: defaults)
-XCTAssertEqual(reloaded.shortcutAvailability.disabled, true)
-XCTAssertEqual(reloaded.shortcutAvailability.pauseUntil, now.addingTimeInterval(123))
-XCTAssertEqual(reloaded.center, written.center)
-XCTAssertEqual(reloaded.presets, written.presets)
-XCTAssertEqual(reloaded.shortcuts, written.shortcuts)
-print("PASS shortcut pause expiry, recording, disable and persistence")
-try tests.testGridSelectionNormalizesReverseDrag()
-print("PASS testGridSelectionNormalizesReverseDrag")
-try tests.testGridCellsTileOddDisplayWithoutGaps()
-print("PASS testGridCellsTileOddDisplayWithoutGaps")
-try tests.testGridRowsColumnsAndRectangleMatchCellUnion()
-print("PASS testGridRowsColumnsAndRectangleMatchCellUnion")
-tests.testInvalidGridSelectionIsRejected()
-print("PASS testInvalidGridSelectionIsRejected")
-print("Passed 18 logic checks")
+let testCases: [(String, () throws -> Void)] = [
+    ("testGridSelectionNormalizesReverseDrag", tests.testGridSelectionNormalizesReverseDrag),
+    ("testGridCellsTileOddDisplayWithoutGaps", tests.testGridCellsTileOddDisplayWithoutGaps),
+    ("testGridRowsColumnsAndRectangleMatchCellUnion", tests.testGridRowsColumnsAndRectangleMatchCellUnion),
+    ("testInvalidGridSelectionIsRejected", tests.testInvalidGridSelectionIsRejected),
+    ("testPresetSortGroupsUnitsThenNumericWidthAndHeight", tests.testPresetSortGroupsUnitsThenNumericWidthAndHeight),
+    ("testReturnAndKeypadEnterLabelsMatchMenuBindings", tests.testReturnAndKeypadEnterLabelsMatchMenuBindings),
+    ("testCompletionRequiresBothPositionAndSize", tests.testCompletionRequiresBothPositionAndSize),
+    ("testHalvesCoverOddWidthWithoutGapOrOverlap", tests.testHalvesCoverOddWidthWithoutGapOrOverlap),
+    ("testEveryActionHasExpectedFrame", tests.testEveryActionHasExpectedFrame),
+    ("testCenterDefaultsAndSmallDisplayClamp", tests.testCenterDefaultsAndSmallDisplayClamp),
+    ("testRelativeCenter", tests.testRelativeCenter),
+    ("testMonitorTransferPreservesNormalizedGeometry", tests.testMonitorTransferPreservesNormalizedGeometry),
+    ("testTransferClampsOffScreenWindow", tests.testTransferClampsOffScreenWindow),
+    ("testCoordinateConversionIsReversibleForUpperMonitor", tests.testCoordinateConversionIsReversibleForUpperMonitor),
+    ("testSourceDisplayUsesLargestIntersectionAndNearestFallback", tests.testSourceDisplayUsesLargestIntersectionAndNearestFallback),
+    ("testInvalidPresetIsRejected", tests.testInvalidPresetIsRejected),
+    ("testEveryActionHasExpectedDefaultShortcut", tests.testEveryActionHasExpectedDefaultShortcut),
+    ("testShortcutPauseAndSettingsPersistence", tests.testShortcutPauseAndSettingsPersistence)
+]
+for (name, test) in testCases {
+    try test()
+    print("PASS \(name)")
+}
+print("Passed \(testCases.count) logic checks")

@@ -14,8 +14,46 @@ printf 'Test architecture: %s (host: %s), minimum macOS: %s\n' "$test_arch" "$ho
     -target "$test_arch-apple-macos$test_minimum_macos" \
     Sources/TileRudder/Layout.swift Sources/TileRudder/Settings.swift Tests/main.swift \
     -o "$test_dir/LayoutChecks"
-"$test_dir/LayoutChecks"
-# Exercise the AppKit picker off-screen using local events, never global input.
+# Plain swiftc has no XCTest discovery, so keep the hand-written registry honest.
+# PASS proves execution, but a mislabeled closure could still print the right name.
+"$test_dir/LayoutChecks" | tee "$test_dir/logic.log"
+awk '
+    /^[[:space:]]*func test[A-Za-z0-9_]*\(/ {
+        name = $0
+        sub(/^[[:space:]]*func /, "", name)
+        sub(/\(.*/, "", name)
+        declared[name]++
+    }
+    /^[[:space:]]*\("test[A-Za-z0-9_]*",[[:space:]]*tests\.test[A-Za-z0-9_]*/ {
+        split($0, quoted, "\"")
+        name = substr($0, index($0, "tests.") + length("tests."))
+        sub(/[),].*/, "", name)
+        if (quoted[2] != name) {
+            printf "error: registered test name %s does not match closure %s\n", quoted[2], name > "/dev/stderr"
+            failed = 1
+        }
+    }
+    /^PASS / {
+        ran[$2]++
+    }
+    END {
+        for (name in declared) {
+            if (declared[name] != 1 || ran[name] != 1) {
+                printf "error: %s is declared %d time(s) and ran %d time(s)\n", name,
+                       declared[name], ran[name] > "/dev/stderr"
+                failed = 1
+            }
+        }
+        for (name in ran) {
+            if (!(name in declared)) {
+                printf "error: executed test %s is not declared\n", name > "/dev/stderr"
+                failed = 1
+            }
+        }
+        exit failed
+    }
+' Tests/main.swift "$test_dir/logic.log" || fail 'Logic test registry is incomplete or inconsistent.'
+# Exercise the AppKit picker in a hidden window using local events, never global input.
 "$swift_compiler" "${compiler_flags[@]}" -Onone \
     -target "$test_arch-apple-macos$test_minimum_macos" \
     Sources/TileRudder/Layout.swift Sources/TileRudder/InterfaceStyle.swift \

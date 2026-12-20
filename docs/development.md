@@ -108,7 +108,11 @@ bash scripts/build-fixture.sh
 
 CI also runs seven release-control tests in temporary directories with a mocked GitHub CLI; they never publish or change the source version.
 
-The 18 logic checks cover geometry, grid selections and shared boundaries, display selection and transfer, presets, shortcut defaults and key labels, and shortcut pause state. Another 13 AppKit checks exercise the grid picker off-screen, including hover and drag preview, release, cancellation, and row/column activation. They deliver events directly to test views without global input or Accessibility permission; the AppKit checks require a macOS GUI session. The fixture uses the host architecture. Its build prints its launch command; the blank test window logs only its own geometry and display bounds to a local JSON file.
+The logic checks cover geometry, grid selections and shared boundaries, display selection and transfer, presets, shortcuts, and settings round trips in memory. The runner compares declared tests with their PASS output.
+
+The AppKit checks require a macOS GUI session. They call hover handlers directly and route local mouse and Space events through a hidden window to verify hit testing, drag previews, cancellation, and mouse and keyboard selection of rows, columns, and cells. They use no global input or Accessibility permission.
+
+The fixture uses the host architecture. Its build prints its launch command; the blank test window logs only its own geometry and display bounds to a local JSON file.
 
 Use the [manual checklist](verification.md) for GUI behavior, permissions, and login startup on each target architecture and OS. It uses physical keyboard input rather than scripted global keystrokes.
 
