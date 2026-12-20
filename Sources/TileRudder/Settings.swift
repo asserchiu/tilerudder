@@ -93,7 +93,7 @@ struct Shortcut: Codable, Equatable {
 }
 
 final class Settings {
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
     var shortcutAvailability: ShortcutAvailability {
         didSet { save(shortcutAvailability, key: "shortcutAvailability") }
     }
@@ -107,9 +107,10 @@ final class Settings {
         didSet { save(shortcuts, key: "shortcuts") }
     }
 
-    init() {
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         func read<T: Decodable>(_ key: String, fallback: T) -> T {
-            guard let data = UserDefaults.standard.data(forKey: key),
+            guard let data = defaults.data(forKey: key),
                   let value = try? JSONDecoder().decode(T.self, from: data) else { return fallback }
             return value
         }

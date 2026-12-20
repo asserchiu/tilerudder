@@ -10,6 +10,13 @@ func XCTUnwrap<T>(_ value: T?) throws -> T {
     guard let value = value else { throw CheckFailure(message: "Unexpected nil") }; return value
 }
 
+// Keep writes in memory because a failed precondition skips deferred cleanup.
+final class MemoryDefaults: UserDefaults {
+    private var values: [String: Any] = [:]
+    override func set(_ value: Any?, forKey key: String) { values[key] = value }
+    override func data(forKey key: String) -> Data? { values[key] as? Data }
+}
+
 final class LayoutTests {
     func testGridSelectionNormalizesReverseDrag() throws {
         let forward = try XCTUnwrap(GridSelection(divisions: 3, startRow: 0, startColumn: 1, endRow: 2, endColumn: 2))
@@ -222,6 +229,21 @@ XCTAssertFalse(availability.allowsShortcuts(at: now.addingTimeInterval(60)))
 let restored = try JSONDecoder().decode(ShortcutAvailability.self, from: JSONEncoder().encode(availability))
 XCTAssertFalse(restored.allowsShortcuts(at: now.addingTimeInterval(60)))
 XCTAssertEqual(restored.pauseUntil, availability.pauseUntil)
+let defaults = MemoryDefaults()
+let written = Settings(defaults: defaults)
+written.shortcutAvailability.disabled = true
+written.shortcutAvailability.pauseUntil = now.addingTimeInterval(123)
+written.center = CenterPreset(name: "Custom center", width: 640, height: 480, relative: false)
+written.presets = [CenterPreset(name: "Half wide", width: 50, height: 90, relative: true),
+                   CenterPreset(name: "Fixed", width: 900, height: 700, relative: false)]
+written.shortcuts = [Action.up.rawValue: Shortcut(keyCode: 12, modifiers: 345),
+                     Action.panel.rawValue: Shortcut(keyCode: 13, modifiers: 678)]
+let reloaded = Settings(defaults: defaults)
+XCTAssertEqual(reloaded.shortcutAvailability.disabled, true)
+XCTAssertEqual(reloaded.shortcutAvailability.pauseUntil, now.addingTimeInterval(123))
+XCTAssertEqual(reloaded.center, written.center)
+XCTAssertEqual(reloaded.presets, written.presets)
+XCTAssertEqual(reloaded.shortcuts, written.shortcuts)
 print("PASS shortcut pause expiry, recording, disable and persistence")
 try tests.testGridSelectionNormalizesReverseDrag()
 print("PASS testGridSelectionNormalizesReverseDrag")
